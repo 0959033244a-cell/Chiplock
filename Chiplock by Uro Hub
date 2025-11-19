@@ -1,0 +1,170 @@
+repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
+
+local player = game.Players.LocalPlayer
+local uis = game:GetService("UserInputService")
+local camera = workspace.CurrentCamera
+
+-- URO HUB CONSTANTS
+local DARK_GRAY = Color3.fromRGB(60, 60, 60)
+local RED_CLOSE = Color3.fromRGB(150, 0, 0)
+local GREEN_ON = Color3.fromRGB(0, 150, 0)
+local TEXT_COLOR = Color3.fromRGB(255, 255, 255)
+local BORDER_SIZE = 1 
+local BUTTON_HEIGHT = 28
+local FRAME_WIDTH = 100 
+local CLOSE_WIDTH = 45
+local TOGGLE_WIDTH = 55
+local FRAME_HEIGHT = BUTTON_HEIGHT * 2 
+
+
+-- 🌟 GUI หลัก (ScreenGui เดิม)
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "UroHubShiftLock"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- 🌟 Frame หลัก (Dark/Compact Style)
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, FRAME_WIDTH, 0, FRAME_HEIGHT)
+Frame.Position = UDim2.new(0.05, 0, 0.2, 0)
+Frame.BackgroundColor3 = DARK_GRAY
+Frame.Active = true
+Frame.Draggable = true
+Frame.BorderSizePixel = BORDER_SIZE
+Frame.BorderColor3 = DARK_GRAY 
+Frame.Parent = ScreenGui
+
+-- *** ROW 1: X Button | Toggle Button ***
+
+-- 🌟 ปุ่มปิด X (ซ้ายบน)
+local CloseX = Instance.new("TextButton")
+CloseX.Name = "Close_X"
+CloseX.Size = UDim2.new(0, CLOSE_WIDTH, 0, BUTTON_HEIGHT)
+CloseX.Position = UDim2.new(0, 0, 0, 0)
+CloseX.BackgroundColor3 = DARK_GRAY
+CloseX.TextColor3 = TEXT_COLOR
+CloseX.Text = "X"
+CloseX.Font = Enum.Font.SourceSansBold
+CloseX.TextSize = 20
+CloseX.BorderSizePixel = BORDER_SIZE
+CloseX.Parent = Frame
+
+-- 🌟 ปุ่ม Toggle (ขวาบน)
+local Toggle = Instance.new("TextButton")
+Toggle.Name = "ShiftLock_Toggle"
+Toggle.Size = UDim2.new(0, TOGGLE_WIDTH, 0, BUTTON_HEIGHT)
+Toggle.Position = UDim2.new(0, CLOSE_WIDTH, 0, 0)
+Toggle.Text = "Chiplock"
+Toggle.Font = Enum.Font.SourceSansBold
+Toggle.TextScaled = true
+Toggle.BackgroundColor3 = DARK_GRAY
+Toggle.TextColor3 = TEXT_COLOR
+Toggle.Parent = Frame
+Toggle.BorderSizePixel = BORDER_SIZE
+
+-- *** ROW 2: Title Label (Uro Hub) ***
+
+local Title = Instance.new("TextLabel")
+Title.Name = "UroHub_Title"
+Title.Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT)
+Title.Position = UDim2.new(0, 0, 0, BUTTON_HEIGHT) -- แถวที่สอง
+Title.Text = "Uro Hub" 
+Title.TextScaled = true
+Title.Font = Enum.Font.SourceSansBold
+Title.TextColor3 = TEXT_COLOR
+Title.BackgroundTransparency = 0
+Title.BackgroundColor3 = DARK_GRAY
+Title.BorderSizePixel = BORDER_SIZE
+Title.Parent = Frame
+
+
+-- 🌟 วงกลมกลางหน้าจอ (crosshair)
+local CenterFrame = Instance.new("Frame")
+CenterFrame.Size = UDim2.new(0, 8, 0, 8)
+CenterFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+CenterFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+CenterFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+CenterFrame.BorderSizePixel = 0
+CenterFrame.Visible = false
+CenterFrame.Parent = ScreenGui
+
+-- 🌟 เส้น crosshair รอบวงกลม
+local lines = {}
+local offsets = {
+    UDim2.new(0.5, 0, 0.5, -8), -- บน
+    UDim2.new(0.5, 0, 0.5, 8),  -- ล่าง
+    UDim2.new(0.5, -8, 0.5, 0), -- ซ้าย
+    UDim2.new(0.5, 8, 0.5, 0)   -- ขวา
+}
+local sizes = {
+    UDim2.new(0, 2, 0, 4),
+    UDim2.new(0, 2, 0, 4),
+    UDim2.new(0, 4, 0, 2),
+    UDim2.new(0, 4, 0, 2)
+}
+for i = 1, 4 do
+    local line = Instance.new("Frame")
+    line.Size = sizes[i]
+    line.Position = offsets[i]
+    line.AnchorPoint = Vector2.new(0.5, 0.5)
+    line.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    line.BorderSizePixel = 0
+    line.Visible = false
+    line.Parent = ScreenGui
+    table.insert(lines, line)
+end
+
+-- 🌟 สถานะ
+local isEnabled = false
+
+-- 🌟 ฟังก์ชันเปิด/ปิด Shift Lock
+local function toggleShiftLock()
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end 
+
+    isEnabled = not isEnabled
+    Toggle.Text = isEnabled and "Chiplock✓" or "Chiplock"
+    
+    -- เปลี่ยนสีเป็น Green ON/Dark Gray
+    Toggle.BackgroundColor3 = isEnabled and GREEN_ON or DARK_GRAY 
+    Title.BackgroundColor3 = isEnabled and GREEN_ON or DARK_GRAY
+
+    CenterFrame.Visible = isEnabled
+    for _, line in pairs(lines) do
+        line.Visible = isEnabled
+    end
+    
+    -- *** FINAL FIX: ปรับ CameraOffset เป็น 2.0 ขวา และ 0.5 สูง ***
+    if isEnabled then
+        humanoid.CameraOffset = Vector3.new(2, 0.5, 0) -- 2 studs right, 0.5 studs up
+        player.DevEnableMouseLock = true -- เปิด MouseLock
+    else
+        humanoid.CameraOffset = Vector3.new(0, 0, 0) -- Reset
+        player.DevEnableMouseLock = false -- ปิด MouseLock
+    end
+    -- *** END FINAL FIX ***
+end
+
+Toggle.MouseButton1Click:Connect(toggleShiftLock)
+
+-- 🌟 ปุ่มปิด GUI
+CloseX.MouseButton1Click:Connect(function()
+    if isEnabled then
+        -- ปิดฟังก์ชันก่อนปิด GUI เพื่อคืนค่ากล้อง
+        toggleShiftLock() 
+    end
+    ScreenGui:Destroy()
+end)
+
+-- 🌟 ให้ตัวละครหมุนไปยังวงกลมตรงกลางหน้าจอ
+game:GetService("RunService").RenderStepped:Connect(function()
+    if isEnabled and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = player.Character.HumanoidRootPart
+        
+        -- Character Rotation (หันตัวละครตามกล้อง)
+        local screenCenter = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y/2)
+        local ray = camera:ViewportPointToRay(screenCenter.X, screenCenter.Y)
+        local lookAt = ray.Origin + ray.Direction * 100
+        hrp.CFrame = CFrame.new(hrp.Position, Vector3.new(lookAt.X, hrp.Position.Y, lookAt.Z))
+    end
+end)
